@@ -6,7 +6,7 @@ import sys
 x_coords = []
 y_coords = []
 
-with open('input/now/day9', 'r') as f:
+with open('input/twenty_twenty_five/day9', 'r') as f:
     for line in f:
         line = line.strip()
         if line and ',' in line:
