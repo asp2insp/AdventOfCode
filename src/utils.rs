@@ -1055,6 +1055,10 @@ impl Point {
         self.x.abs_diff(other.x) as isize + self.y.abs_diff(other.y) as isize
     }
 
+    pub fn manhattan_offset(&self, other: &Point) -> (isize, isize) {
+        ((other.x - self.x) as isize, (other.y - self.y) as isize)
+    }
+
     pub fn xdist(&self, other: &Point) -> isize {
         self.x.abs_diff(other.x) as isize
     }
@@ -1370,6 +1374,10 @@ impl<T> Grid<T> {
         else {
             self.map.get(&p)
         }
+    }
+
+    pub fn char_at(&self, p: Point) -> char {
+        self.map.get(&p).map(|a| a.0).unwrap_or('\0')
     }
 
     /// Insert a row at the given index, shifting all rows >= yidx by one.
@@ -2240,23 +2248,27 @@ where
         }
     }
 
-    pub fn row_indices(&self) -> impl Iterator<Item=usize> {
+    pub fn row_indices(&self) -> impl Iterator<Item = usize> {
         0..self.contents.len()
     }
 
-    pub fn col_indices(&self) -> impl Iterator<Item=usize> {
+    pub fn col_indices(&self) -> impl Iterator<Item = usize> {
         0..self.contents[0].len()
     }
 
-    pub fn all_offsets(&self) -> impl Iterator<Item=(usize, usize)> {
-        self.row_indices().cartesian_product(0..self.contents[0].len())
+    pub fn all_offsets(&self) -> impl Iterator<Item = (usize, usize)> {
+        self.row_indices()
+            .cartesian_product(0..self.contents[0].len())
     }
 
-    pub fn iter_values(&self) -> impl Iterator<Item=&T> {
+    pub fn iter_values(&self) -> impl Iterator<Item = &T> {
         self.contents.iter().flat_map(|v| v.iter())
     }
 
-    pub fn count(&self, t: T) -> usize where T: PartialEq {
+    pub fn count(&self, t: T) -> usize
+    where
+        T: PartialEq,
+    {
         self.iter_values().filter(|i| **i == t).count()
     }
 
@@ -2389,7 +2401,10 @@ where
 
                 // Apply combining function or use rhs by default
                 new_contents[target_row_idx][target_col_idx] = if let Some(ref f) = combine_fn {
-                    f(new_contents[target_row_idx][target_col_idx].clone(), other_val.clone())?
+                    f(
+                        new_contents[target_row_idx][target_col_idx].clone(),
+                        other_val.clone(),
+                    )?
                 } else {
                     other_val.clone()
                 };
@@ -2402,7 +2417,10 @@ where
     }
 }
 
-impl <T> std::fmt::Display for Tile<T> where T: std::fmt::Display {
+impl<T> std::fmt::Display for Tile<T>
+where
+    T: std::fmt::Display,
+{
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         for r in &self.contents {
             for c in r {
