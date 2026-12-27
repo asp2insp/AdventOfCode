@@ -1,5 +1,6 @@
 use fnv::{FnvHashMap, FnvHashSet};
 use itertools::*;
+use nom::sequence::Tuple;
 use rayon::vec;
 use std::any::TypeId;
 use std::cell::Cell;
