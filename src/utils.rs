@@ -2182,6 +2182,41 @@ impl ToCharArray for Vec<char> {
     }
 }
 
+pub trait ToDigits {
+    fn to_digits<'a>(&'a self) -> Vec<usize>;
+}
+
+impl ToDigits for usize {
+    fn to_digits<'a>(&'a self) -> Vec<usize> {
+        if *self == 0 {
+            return vec![0];
+        }
+        let mut n = *self;
+        let mut ret = vec![];
+        while n > 0 {
+            ret.push(n % 10);
+            n /= 10;
+        }
+        ret.reverse();
+        ret
+    }
+}
+
+pub trait FromDigits {
+    fn from_digits<'a>(&'a self) -> usize;
+}
+
+impl FromDigits for [usize] {
+    fn from_digits<'a>(&'a self) -> usize {
+        let mut ret = 0;
+        for i in self {
+            ret *= 10;
+            ret += i;
+        }
+        ret
+    }
+}
+
 pub struct AdjacencyList {
     edges: FnvHashMap<Point, FnvHashMap<Point, isize>>,
 }
