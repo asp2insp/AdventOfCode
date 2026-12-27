@@ -2176,6 +2176,12 @@ impl ToCharArray for &str {
     }
 }
 
+impl ToCharArray for Vec<char> {
+    fn to_char_array<'a>(&'a self) -> Vec<char> {
+        self.clone()
+    }
+}
+
 pub struct AdjacencyList {
     edges: FnvHashMap<Point, FnvHashMap<Point, isize>>,
 }
