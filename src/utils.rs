@@ -1,6 +1,6 @@
 use fnv::{FnvHashMap, FnvHashSet};
 use itertools::*;
-use nom::sequence::Tuple;
+use num::{BigRational, Zero};
 use rayon::vec;
 use std::any::TypeId;
 use std::cell::Cell;
@@ -862,6 +862,14 @@ pub fn gimme_chunks(s: &str) -> Vec<Vec<&str>> {
     }
     ret.push(curr);
     ret
+}
+
+pub fn gimme_isizes_once<'a>(l: &'a str) -> Vec<isize> {
+    use regex::*;
+    let re = Regex::new(r"(-?\d+)([^-\d]*)").unwrap();
+    re.captures_iter(l.trim())
+        .map(|c| parse!(c[1], isize))
+        .collect::<Vec<isize>>()
 }
 
 fn free_neighbors_bounded(p: Point, bounds: Option<(isize, isize, isize, isize)>) -> Vec<Point> {
@@ -2216,6 +2224,112 @@ impl FromDigits for [usize] {
         }
         ret
     }
+}
+
+/// A linear equation over named unknowns, with exact fractions:
+///   sum(coefficient * var) + constant = 0
+/// `consts` is keyed so that independent axes sharing the same coefficients
+/// (e.g. x and y) can be solved together.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LinearEq<K: Eq + Hash> {
+    pub vars: FnvHashMap<K, BigRational>,
+    pub consts: FnvHashMap<K, BigRational>,
+}
+
+impl<K: Clone + Eq + Hash> LinearEq<K> {
+    /// Repeated keys are summed. e.g. b = a + (3, -2) is
+    ///   LinearEq::new([("b", 1), ("a", -1)], [("x", -3), ("y", 2)])
+    pub fn new(
+        vars: impl IntoIterator<Item = (K, isize)>,
+        consts: impl IntoIterator<Item = (K, isize)>,
+    ) -> Self {
+        let mut ret = LinearEq {
+            vars: FnvHashMap::default(),
+            consts: FnvHashMap::default(),
+        };
+        for (k, n) in vars {
+            *ret.vars.entry(k).or_insert_with(BigRational::zero) +=
+                BigRational::from_integer(n.into());
+        }
+        for (k, n) in consts {
+            *ret.consts.entry(k).or_insert_with(BigRational::zero) +=
+                BigRational::from_integer(n.into());
+        }
+        ret.vars.retain(|_, c| !c.is_zero());
+        ret
+    }
+
+    /// self += other * k, dropping any vars that cancel out
+    pub fn add_scaled(&mut self, other: &Self, k: &BigRational) {
+        for (var, c) in other.vars.iter() {
+            *self
+                .vars
+                .entry(var.clone())
+                .or_insert_with(BigRational::zero) += c * k;
+        }
+        for (axis, c) in other.consts.iter() {
+            *self
+                .consts
+                .entry(axis.clone())
+                .or_insert_with(BigRational::zero) += c * k;
+        }
+        self.vars.retain(|_, c| !c.is_zero());
+    }
+}
+
+/// Gaussian elimination: find the value of `target` along each const axis.
+/// Works even if other vars have no unique solution. Returns None if `target`
+/// itself isn't uniquely determined. Doesn't check for contradictory equations.
+pub fn solve_linear<K: Clone + Eq + Hash>(
+    eqs: impl IntoIterator<Item = LinearEq<K>>,
+    target: &K,
+) -> Option<FnvHashMap<K, BigRational>> {
+    let mut eqs: VecDeque<_> = eqs.into_iter().collect();
+    let axes: FnvHashSet<K> = eqs.iter().flat_map(|e| e.consts.keys().cloned()).collect();
+
+    while let Some(eq) = eqs.pop_front() {
+        if let Some((var, c)) = eq.vars.iter().find(|(k, _)| *k != target) {
+            // Cancel this var out of everything else, then we're done with this equation
+            for other in eqs.iter_mut() {
+                if let Some(k) = other.vars.get(var).map(|o| -o / c) {
+                    other.add_scaled(&eq, &k);
+                }
+            }
+        } else if let Some(c) = eq.vars.get(target) {
+            // Only the target is left: c * target + const = 0
+            return Some(
+                axes.into_iter()
+                    .map(|axis| {
+                        let v = eq.consts.get(&axis).map(|n| -n / c);
+                        (axis, v.unwrap_or_else(BigRational::zero))
+                    })
+                    .collect(),
+            );
+        }
+    }
+    None
+}
+
+#[test]
+fn test_solve_linear() {
+    let r = |n: isize, d: isize| BigRational::new(n.into(), d.into());
+    // 2a + b = 7, a - b = -2
+    let eqs = [
+        LinearEq::new([("a", 2), ("b", 1)], [("n", -7)]),
+        LinearEq::new([("a", 1), ("b", -1)], [("n", 2)]),
+    ];
+    assert_eq!(r(5, 3), solve_linear(eqs.clone(), &"a").unwrap()["n"]);
+    assert_eq!(r(11, 3), solve_linear(eqs, &"b").unwrap()["n"]);
+
+    // t = p + q and p + q = (4, 0): p and q are unknowable, but t isn't
+    let eqs = [
+        LinearEq::new([("t", 1), ("p", -1), ("q", -1)], []),
+        LinearEq::new([("p", 1), ("q", 1)], [("x", -4), ("y", 0)]),
+    ];
+    let t = solve_linear(eqs.clone(), &"t").unwrap();
+    assert_eq!((r(4, 1), r(0, 1)), (t["x"].clone(), t["y"].clone()));
+    assert_eq!(None, solve_linear(eqs.clone(), &"p"));
+    assert_eq!(None, solve_linear(eqs, &"missing"));
 }
 
 pub struct AdjacencyList {

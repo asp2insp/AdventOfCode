@@ -40,20 +40,14 @@ macro_rules! run_day {
                 input_name += "_example";
             }
             if args.contains("1") {
-                println!(
-                    "1> {:?}",
-                    $mod_name::part1(get_input(&input_name, $prefix))
-                );
+                println!("1> {:?}", $mod_name::part1(get_input(&input_name, $prefix)));
                 if do_time {
                     println!("Part 1 took {} ms", start_time.elapsed().as_millis());
                 }
             }
             if args.contains("2") {
                 start_time = std::time::Instant::now();
-                println!(
-                    "2> {:?}",
-                    $mod_name::part2(get_input(&input_name, $prefix))
-                );
+                println!("2> {:?}", $mod_name::part2(get_input(&input_name, $prefix)));
                 if do_time {
                     println!("Part 2 took {} ms", start_time.elapsed().as_millis());
                 }

@@ -85,3 +85,61 @@ fn test_dict() {
         dict! {0 => 'a', 1 => 'b', 2 => 'c'}
     );
 }
+
+// Match a string against regexes, binding capture groups in order.
+// Captures are &str unless given a type, in which case they are parsed:
+//   rematch!(match s { r"(\w+)=(\d+)" => |k, v: usize| (k, v), _ => panic!() })
+// Anything longer than a single token needs parens: rematch!(match (s.trim()) { ... })
+#[macro_export]
+macro_rules! rematch {
+    ( match $s:tt { $($re:literal => |$($v:ident $(: $t:ty)?),*| $e:expr,)* _ => $default:expr $(,)? } ) => {
+        'found: {
+            $({
+                static RE: std::sync::LazyLock<regex::Regex> =
+                    std::sync::LazyLock::new(|| regex::Regex::new($re).unwrap());
+                if let Some(cap) = RE.captures($s) {
+                    let (_, [$($v),*]) = cap.extract();
+                    $($(let $v = $crate::parse!($v, $t);)?)*
+                    break 'found $e;
+                }
+            })*
+            $default
+        }
+    };
+}
+
+#[test]
+fn test_rematch() {
+    let haystack = r#"HFCQK is between RVSQ and JMG
+    FFD is +25,+214 from GSGPW
+    PMVTRP is at 3425,5232"#;
+
+    #[derive(Debug, PartialEq)]
+    enum Op<'a> {
+        Between(&'a str, &'a str),
+        From((isize, isize), &'a str),
+        At((isize, isize)),
+    }
+
+    let res: Vec<(&str, Op)> = haystack
+        .lines()
+        .map(|l| {
+            rematch!(match l {
+                r"(\w+) is between (\w+) and (\w+)" => |n, a, b| (n, Op::Between(a, b)),
+                r"(\w+) is at (-?\d+),(-?\d+)" => |n, x: isize, y: isize| (n, Op::At((x, y))),
+                r"(\w+) is ([+-]\d+),([+-]\d+) from (\w+)" =>
+                    |n, x: isize, y: isize, r| (n, Op::From((x, y), r)),
+                _ => panic!("bad line {l}"),
+            })
+        })
+        .collect();
+
+    assert_eq!(
+        vec![
+            ("HFCQK", Op::Between("RVSQ", "JMG")),
+            ("FFD", Op::From((25, 214), "GSGPW")),
+            ("PMVTRP", Op::At((3425, 5232))),
+        ],
+        res
+    );
+}
