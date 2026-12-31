@@ -98,13 +98,13 @@ mod munch_tests {
 use std::cmp::{Ord, Ordering, PartialOrd};
 
 #[derive(Eq, PartialEq, Hash, Clone)]
-struct State<S>(S, isize);
+struct State<S>(S, isize, isize);
 impl<S> Ord for State<S>
 where
     S: Eq + PartialEq,
 {
     fn cmp(&self, other: &Self) -> Ordering {
-        self.1.cmp(&other.1).reverse()
+        self.2.cmp(&other.2).reverse()
     }
 }
 impl<S> PartialOrd for State<S>
@@ -112,7 +112,7 @@ where
     S: Eq + PartialEq,
 {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.1.cmp(&other.1).reverse())
+        Some(self.cmp(other))
     }
 }
 
@@ -130,8 +130,8 @@ where
 {
     let mut cost = FnvHashMap::default();
     cost.insert(start.clone(), 0isize);
-    let mut q: BinaryHeap<State<S>> = BinaryHeap::from(vec![State(start, 0)]);
-    while let Some(State(next, curr_cost)) = q.pop() {
+    let mut q: BinaryHeap<State<S>> = BinaryHeap::from(vec![State(start, 0, 0)]);
+    while let Some(State(next, curr_cost, _)) = q.pop() {
         if done(&next) {
             return Some(curr_cost);
         }
@@ -139,7 +139,8 @@ where
             let cost_e = cost.entry(neighbor.clone()).or_insert(isize::MAX);
             if step_cost + curr_cost < *cost_e {
                 *cost_e = step_cost + curr_cost;
-                q.push(State(neighbor, *cost_e));
+                let priority = *cost_e + heuristic(&neighbor);
+                q.push(State(neighbor, *cost_e, priority));
             }
         }
     }
@@ -2715,4 +2716,15 @@ mod test {
         println!(">\n{}", g.to_string());
         // assert_eq!("", g.to_string());
     }
+}
+
+pub fn all_pairings<T>(a: &[T], b: &[T]) -> Vec<Vec<(T, T)>>
+where
+    T: Clone,
+{
+    b.iter()
+        .cloned()
+        .permutations(a.len())
+        .map(|perm| a.iter().cloned().zip(perm).collect_vec())
+        .collect_vec()
 }
