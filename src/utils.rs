@@ -701,11 +701,7 @@ impl P3 {
 }
 
 fn signum_one(i: isize) -> isize {
-    if i >= 0 {
-        1
-    } else {
-        -1
-    }
+    if i >= 0 { 1 } else { -1 }
 }
 
 impl std::ops::Add for &P3 {
@@ -764,11 +760,7 @@ impl From<&str> for P3 {
 }
 
 pub fn toggle<T: Eq>(curr: T, a: T, b: T) -> T {
-    if curr == a {
-        b
-    } else {
-        a
-    }
+    if curr == a { b } else { a }
 }
 
 pub fn wrap(v: isize, low: isize, high: isize) -> isize {
@@ -1389,6 +1381,10 @@ impl<T> Grid<T> {
         self.map.get(&p).map(|a| a.0).unwrap_or('\0')
     }
 
+    pub fn get_item(&self, p: Point) -> Option<&T> {
+        self.get(p).map(|(_, t)| t)
+    }
+
     /// Insert a row at the given index, shifting all rows >= yidx by one.
     pub fn insert_row(&mut self, yidx: isize, row_fill: impl Fn(Point) -> (char, T)) {
         self.top_bound += 1;
@@ -1450,6 +1446,18 @@ impl<T> Grid<T> {
     pub fn set(&mut self, p: Point, c: char, t: T) {
         if self.in_bounds(p) {
             self.map.insert(p, (c, t));
+        }
+    }
+
+    pub fn set_char(&mut self, p: Point, c: char) {
+        if self.in_bounds(p) {
+            self.map.entry(p).and_modify(|(crest, _)| *crest = c);
+        }
+    }
+
+    pub fn set_item(&mut self, p: Point, t: T) {
+        if self.in_bounds(p) {
+            self.map.entry(p).and_modify(|(_, rest)| *rest = t);
         }
     }
 
@@ -1681,6 +1689,18 @@ impl<T> Grid<T> {
         ]
         .into_iter()
         .filter_map(|n| n)
+    }
+
+    pub fn maybe_neighbors(&self, p: Point) -> impl Iterator<Item = Option<Point>> {
+        use Direction::*;
+
+        vec![
+            self.drive(p, N),
+            self.drive(p, S),
+            self.drive(p, E),
+            self.drive(p, W),
+        ]
+        .into_iter()
     }
 
     pub fn neighbors_wrapping(&self, p: Point) -> impl Iterator<Item = Point> {
@@ -2158,7 +2178,7 @@ pub fn get_matched_chunk<'a>(
             (a, Some((lb, rb)), Some(cs))
                 if depth == 1 && a == rb && c.len() > split + 1 && c[split + 1] == cs =>
             {
-                return (&c[..split + 1], &c[split + 2..])
+                return (&c[..split + 1], &c[split + 2..]);
             }
             (a, Some((lb, rb)), _) if a == rb => depth -= 1,
             (a, _, _) => {} // continue to collect
